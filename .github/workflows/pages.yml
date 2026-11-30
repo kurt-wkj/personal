@@ -80,6 +80,70 @@ jobs:
           print(f"Jianwen updated: {len(audio['articles'])} narrated articles, {len(media)} tracks")
           PYTHON
 
+      - name: Apply latest Jianwen audio delta
+        if: ${{ hashFiles('jianwen-audio-latest.sha256') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict jianwen-audio-latest.sha256
+          python3 - <<'PYTHON'
+          import hashlib
+          import json
+          from pathlib import Path, PurePosixPath
+          import tarfile
+          
+          release = json.loads(Path('jianwen-audio-latest.json').read_text())
+          root = Path('_site/jianwen')
+          for name, digest in release['baselinePackages'].items():
+              assert hashlib.sha256(Path(name).read_bytes()).hexdigest() == digest, name
+          audio = json.loads((root / 'audio/audio.json').read_text())
+          media = {cue['file'] for article in audio['articles'] for cue in article['sentences']}
+          assert len(audio['articles']) == release['baseArticles'] == 84
+          assert len(media) == release['baseTracks'] == 263
+          assert media == set(release['preservedMedia'])
+          for name, digest in release['preservedMedia'].items():
+              assert hashlib.sha256((root / 'audio' / name).read_bytes()).hexdigest() == digest, name
+          for name, digest in release['priorHashedAssets'].items():
+              assert hashlib.sha256((Path('_site') / name).read_bytes()).hexdigest() == digest, name
+          with tarfile.open('jianwen-audio-latest.tar.gz') as archive:
+              members = archive.getmembers()
+              assert len(members) == len(release['files'])
+              assert {member.name for member in members} == set(release['files'])
+              for member in members:
+                  path = PurePosixPath(member.name)
+                  assert member.isfile() and member.name.startswith('jianwen/')
+                  assert not path.is_absolute() and '..' not in path.parts
+                  assert hashlib.sha256(archive.extractfile(member).read()).hexdigest() == release['files'][member.name]
+          print('Validated unchanged 84-title / 263-track baseline and scoped latest payload')
+          PYTHON
+          tar -xzf jianwen-audio-latest.tar.gz -C _site --no-same-owner --no-same-permissions
+          chmod -R a+rX _site/jianwen
+          python3 - <<'PYTHON'
+          import hashlib
+          import json
+          from pathlib import Path
+          
+          release = json.loads(Path('jianwen-audio-latest.json').read_text())
+          root = Path('_site/jianwen')
+          audio = json.loads((root / 'audio/audio.json').read_text())
+          media = {cue['file'] for article in audio['articles'] for cue in article['sentences']}
+          assert len(audio['articles']) == release['articles'] == 88
+          assert len(media) == release['tracks'] == 287
+          assert media == set(release['media'])
+          assert len(media - set(release['preservedMedia'])) == release['newTracks'] == 24
+          actual = {path.relative_to(root / 'audio').as_posix() for path in (root / 'audio/breeze').rglob('*.m4a')}
+          assert actual == media
+          for name, digest in release['files'].items():
+              assert hashlib.sha256((Path('_site') / name).read_bytes()).hexdigest() == digest, name
+          for name, digest in release['media'].items():
+              assert hashlib.sha256((root / 'audio' / name).read_bytes()).hexdigest() == digest, name
+          for name, digest in release['preservedMedia'].items():
+              assert hashlib.sha256((root / 'audio' / name).read_bytes()).hexdigest() == digest, name
+          for name, digest in release['priorHashedAssets'].items():
+              assert hashlib.sha256((Path('_site') / name).read_bytes()).hexdigest() == digest, name
+          print('Jianwen latest: 88 narrated articles / 287 tracks; all 263 previous tracks and cached assets preserved')
+          PYTHON
+
       - name: Add dream library
         env:
           DREAM_LIBRARY_URL: https://github.com/kurt-wkj/personal/releases/download/dream-library-20261111-r1/dream-library.tar.gz

@@ -210,16 +210,19 @@ jobs:
           print('Jianwen completion: 93 narrated articles / 330 tracks; all 320 previous tracks and cached assets preserved')
           PYTHON
 
-      - name: Add Peach Beat legal and support pages
+      - name: Add Peach Beat app pages and portfolio entries
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s  %s\n' 'ec5653604a5e4d4a234f59e41a475710fa147c7dcbeaa2bd192218503a95f440' 'taopai-legal.tar.gz' | sha256sum --check --strict
-          tar -xzf taopai-legal.tar.gz -C _site --no-same-owner --no-same-permissions
-          test "$(find _site -type f -path '*/taopai/index.html' | wc -l)" -eq 75
+          cat taopai-portfolio.tar.gz.part-a[a-f] > taopai-portfolio.tar.gz
+          printf '%s  %s\n' 'c5a0c79c68f9d16e7b64a93b0d4ea53d11fad7af50ca820498ca623392780da7' 'taopai-portfolio.tar.gz' | sha256sum --check --strict
+          tar -xzf taopai-portfolio.tar.gz -C _site --no-same-owner --no-same-permissions
+          test "$(find _site -type f -path '*/taopai/index.html' | wc -l)" -eq 100
           test -s _site/zh-Hans/privacy/taopai/index.html
           test -s _site/en-US/terms/taopai/index.html
           test -s _site/ar/support/taopai/index.html
+          test -s _site/zh-Hans/apps/taopai/index.html
+          grep -q 'id="app-taopai"' _site/zh-Hans/index.html
 
       - name: Add dream library
         env:

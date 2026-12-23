@@ -224,6 +224,15 @@ jobs:
           test -s _site/zh-Hans/apps/taopai/index.html
           grep -q 'id="app-taopai"' _site/zh-Hans/index.html
 
+      - name: Update Peach Beat pages for notification-only reminders
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' '4d46e178406be1fb7be6c78eadf78b003f2d4dffc61b659cd7744c05003904c5' 'taopai-notifications.tar.gz' | sha256sum --check --strict
+          tar -xzf taopai-notifications.tar.gz -C _site --no-same-owner --no-same-permissions
+          grep -q '怎么设置每天的练习提醒' _site/zh-Hans/support/taopai/index.html
+          if grep -q '屏幕使用时间' _site/zh-Hans/privacy/taopai/index.html; then exit 1; fi
+
       - name: Add dream library
         env:
           DREAM_LIBRARY_URL: https://github.com/kurt-wkj/personal/releases/download/dream-library-20261111-r1/dream-library.tar.gz
